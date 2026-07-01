@@ -4,12 +4,14 @@ import { Command, CornerDownLeft, Search } from "lucide-react";
 import { INVESTIGATIONS, getStudent } from "@/data/mockInvestigations";
 import { STUDENTS, ASSIGNMENTS, SAVED_VIEWS } from "@/data/mockCore";
 import { SHORTCUTS } from "@/lib/shortcuts";
+import { useTheme } from "@/contexts/ThemeContext";
 import { cn } from "@/lib/utils";
 
 export default function CommandPalette({ open, onClose, onSelectCase }) {
   const [q, setQ] = useState("");
   const [idx, setIdx] = useState(0);
   const navigate = useNavigate();
+  const { toggle: toggleTheme } = useTheme();
 
   useEffect(() => {
     if (open) {
@@ -81,7 +83,7 @@ export default function CommandPalette({ open, onClose, onSelectCase }) {
 
     // Commands
     const commands = [
-      { label: "Toggle dark / light theme", detail: "T", action: () => { document.documentElement.classList.toggle("dark"); onClose(); } },
+      { label: "Toggle dark / light theme", detail: "T", action: () => { toggleTheme(); onClose(); } },
       { label: "Escalate current case", detail: "E", action: () => onClose() },
       { label: "Dismiss current case", detail: "D", action: () => onClose() },
       { label: "Approve current case", detail: "A", action: () => onClose() },

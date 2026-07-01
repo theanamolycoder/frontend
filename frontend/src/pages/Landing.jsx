@@ -61,7 +61,6 @@ export default function Landing() {
     <div className="min-h-screen bg-background text-foreground" data-testid="landing-root">
       {/* Ambient background */}
       <div className="fixed inset-0 grid-bg opacity-40 pointer-events-none" />
-      <div className="fixed inset-0 pointer-events-none bg-[radial-gradient(ellipse_at_top,_hsl(var(--primary)/0.08),_transparent_60%)]" />
 
       {/* Top bar */}
       <header className="relative z-10 border-b border-border">
