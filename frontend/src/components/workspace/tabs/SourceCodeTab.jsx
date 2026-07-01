@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { getCode } from "@/data/mockCode";
+import { useCode } from "@/api/hooks";
 import { cn } from "@/lib/utils";
-import { Copy, Eye, EyeOff, GitCompare, FileCode2, ChevronRight } from "lucide-react";
+import { Copy, Eye, EyeOff, GitCompare, FileCode2, ChevronRight, Loader2 } from "lucide-react";
 
 // Basic C++ token highlighter — enough to look like a code viewer
 const CPP_KEYWORDS = ["#include","using","namespace","std","if","else","while","for","return","auto","const","void","bool","true","false","int","string","size_t","char","struct","break","continue","cerr","cout","cin","endl"];
@@ -66,12 +66,16 @@ function escapeHtml(s) {
 }
 
 export default function SourceCodeTab({ inv }) {
-  const code = getCode(inv.id);
+  const q = useCode(inv.id);
+  const code = q.data;
   const [showBoilerplate, setShowBoilerplate] = useState(false);
   const [mode, setMode] = useState("similarity"); // similarity | diff | ast
 
   const boilerplate = useMemo(() => new Set(code?.boilerplateLines || []), [code]);
 
+  if (q.isLoading) {
+    return <div className="p-10 text-muted-foreground text-[12px] flex items-center gap-2" data-testid="tab-source"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading source…</div>;
+  }
   if (!code) {
     return <div className="p-10 text-muted-foreground" data-testid="tab-source">No source available.</div>;
   }

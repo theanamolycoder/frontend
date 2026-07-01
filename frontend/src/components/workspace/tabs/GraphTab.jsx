@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getGraph } from "@/data/mockCorrelations";
-import { getStudent } from "@/data/mockInvestigations";
+import { useGraph } from "@/api/hooks";
+import { useReferenceData } from "@/api/reference";
 import { cn } from "@/lib/utils";
-import { Plus, Minus, Maximize2, Filter } from "lucide-react";
+import { Plus, Minus, Maximize2, Filter, Loader2 } from "lucide-react";
 
 const NODE_STYLES = {
   student: { fill: "hsl(var(--card))", stroke: "hsl(217 91% 60%)", label: "Student", shape: "circle" },
@@ -13,7 +13,8 @@ const NODE_STYLES = {
 };
 
 export default function GraphTab({ inv }) {
-  const graph = getGraph(inv.id);
+  const q = useGraph(inv.id);
+  const graph = q.data || { nodes: [], edges: [] };
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [selected, setSelected] = useState(null);
@@ -177,8 +178,9 @@ export default function GraphTab({ inv }) {
 }
 
 function NodeDetail({ node, inv }) {
+  const ref = useReferenceData();
   if (!node) return null;
-  const student = getStudent(inv.studentId);
+  const student = ref.studentsById[inv.studentId];
 
   return (
     <div className="p-5">

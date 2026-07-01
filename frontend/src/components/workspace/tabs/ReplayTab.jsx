@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getReplay } from "@/data/mockCode";
+import { useReplay } from "@/api/hooks";
 import {
   Play, Pause, SkipBack, SkipForward, Rewind, FastForward,
-  Keyboard, Clipboard, Focus as FocusIcon, TerminalSquare, Wrench, Send, LogIn, Zap,
+  Keyboard, Clipboard, Focus as FocusIcon, TerminalSquare, Wrench, Send, LogIn, Zap, Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -25,14 +25,15 @@ function fmtMS(sec) {
 }
 
 export default function ReplayTab({ inv }) {
-  const replay = getReplay(inv.id);
+  const q = useReplay(inv.id);
+  const replay = q.data;
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(60);
   const rafRef = useRef();
 
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || !replay) return;
     let last = performance.now();
     const step = (now) => {
       const dt = (now - last) / 1000;
@@ -49,13 +50,18 @@ export default function ReplayTab({ inv }) {
     };
     rafRef.current = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafRef.current);
-  }, [playing, speed, replay.totalSeconds]);
+  }, [playing, speed, replay]);
 
   const currentEvent = useMemo(() => {
+    if (!replay) return null;
     let cur = replay.events[0];
     for (const e of replay.events) if (e.t <= t) cur = e;
     return cur;
   }, [t, replay]);
+
+  if (q.isLoading || !replay) {
+    return <div className="p-10 text-muted-foreground text-[12px] flex items-center gap-2" data-testid="tab-replay"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading replay…</div>;
+  }
 
   const setPct = (pct) => setT(Math.max(0, Math.min(replay.totalSeconds, pct * replay.totalSeconds)));
 

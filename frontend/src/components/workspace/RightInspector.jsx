@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { UserCircle2, Activity, ShieldCheck, AlertTriangle, Clock, GaugeCircle } from "lucide-react";
-import { getStudent } from "@/data/mockInvestigations";
-import { DETECTORS } from "@/data/mockCore";
-import { getDetectorRuntime } from "@/data/mockCorrelations";
+import { useDetectorRuntime } from "@/api/hooks";
+import { useReferenceData } from "@/api/reference";
 import { ConfidenceBar, RiskPill, DetectorTag } from "./primitives";
 import { cn } from "@/lib/utils";
 
@@ -40,9 +39,15 @@ function StudentDNA({ student }) {
 }
 
 export default function RightInspector({ inv }) {
-  const student = getStudent(inv.studentId);
-  const runtimes = getDetectorRuntime(inv.id);
+  const ref = useReferenceData();
+  const student = ref.studentsById[inv.studentId];
+  const rtQ = useDetectorRuntime(inv.id);
+  const runtimes = rtQ.data || {};
   const [decision, setDecision] = useState({ verdict: "", reason: "", notes: "" });
+
+  if (!student) {
+    return <aside className="w-[360px] flex-none h-full border-l border-border bg-background" />;
+  }
 
   return (
     <aside
@@ -108,7 +113,8 @@ export default function RightInspector({ inv }) {
       {/* Detector health */}
       <Panel title="Detector fleet" icon={GaugeCircle} sub={`${Object.keys(runtimes).length}/5 reporting`} testId="inspector-detectors">
         <div className="space-y-2">
-          {Object.entries(DETECTORS).map(([code, d]) => {
+          {ref.detectors.map((d) => {
+            const code = d.id;
             const rt = runtimes[code];
             const active = !!rt;
             return (

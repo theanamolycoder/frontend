@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Search, Command as CmdIcon, Sun, Moon, HelpCircle, PanelLeftClose, PanelRightClose, ArrowLeft } from "lucide-react";
+import { Search, Command as CmdIcon, Sun, Moon, HelpCircle, PanelLeftClose, PanelRightClose, ArrowLeft, X } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeContext";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ export default function TopBar({
   onToggleRight,
   activeCase,
   onSwitchCase,
+  onCloseCase,
   cases,
 }) {
   const { theme, toggle } = useTheme();
@@ -33,24 +34,39 @@ export default function TopBar({
       {/* Case tabs */}
       <div className="flex items-center h-full overflow-x-auto flex-1 min-w-0 gap-0">
         {cases.map((c) => (
-          <button
+          <div
             key={c.id}
             data-testid={`case-tab-${c.id}`}
-            onClick={() => onSwitchCase(c.id)}
             className={cn(
-              "h-full px-3 border-r border-border flex items-center gap-2 whitespace-nowrap transition-colors text-[12.5px]",
+              "h-full border-r border-border flex items-center gap-2 whitespace-nowrap transition-colors text-[12.5px] group",
               activeCase === c.id ? "bg-secondary/70 text-foreground" : "text-muted-foreground hover:bg-secondary/40 hover:text-foreground",
             )}
           >
-            <span className={cn("w-1.5 h-1.5",
-              c.status === "open" ? "bg-blue-500" :
-              c.status === "in_review" ? "bg-amber-500" :
-              c.status === "decided" ? "bg-emerald-500" :
-              c.status === "escalated" ? "bg-red-500" : "bg-muted-foreground",
-            )} />
-            <span className="font-mono">{c.id}</span>
-            <span className="text-muted-foreground truncate max-w-[160px]">· {c.studentName}</span>
-          </button>
+            <button
+              onClick={() => onSwitchCase(c.id)}
+              className="h-full pl-3 pr-2 flex items-center gap-2"
+              data-testid={`case-tab-switch-${c.id}`}
+            >
+              <span className={cn("w-1.5 h-1.5",
+                c.status === "open" ? "bg-blue-500" :
+                c.status === "in_review" ? "bg-amber-500" :
+                c.status === "decided" ? "bg-emerald-500" :
+                c.status === "escalated" ? "bg-red-500" : "bg-muted-foreground",
+              )} />
+              <span className="font-mono">{c.id}</span>
+              <span className="text-muted-foreground truncate max-w-[160px]">· {c.studentName}</span>
+            </button>
+            {cases.length > 1 && (
+              <button
+                onClick={(e) => { e.stopPropagation(); onCloseCase?.(c.id); }}
+                className="mr-2 w-4 h-4 flex items-center justify-center hover:bg-secondary text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+                title="Close tab"
+                data-testid={`case-tab-close-${c.id}`}
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
         ))}
       </div>
 

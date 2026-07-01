@@ -1,8 +1,10 @@
-import { useState } from "react";
-import { getStudent, getAssignment, getQuestion } from "@/data/mockInvestigations";
+import { useRef, useState } from "react";
+import { useRecordDecision, useAttachments, useUploadAttachment, useDeleteAttachment } from "@/api/hooks";
+import { useReferenceData } from "@/api/reference";
 import { cn } from "@/lib/utils";
-import { CheckCircle2, XCircle, TriangleAlert, Undo2, ShieldCheck, Paperclip, Save, Users2 } from "lucide-react";
+import { CheckCircle2, XCircle, TriangleAlert, Undo2, ShieldCheck, Paperclip, Save, Users2, X, FileText, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { fmtDateTime } from "@/lib/format";
 
 const VERDICTS = [
   { v: "approve", label: "Approve · no concern", tone: "emerald", icon: CheckCircle2, desc: "Mark case as reviewed. No academic-integrity action required." },
@@ -11,22 +13,59 @@ const VERDICTS = [
   { v: "override", label: "Override · violation", tone: "red", icon: XCircle, desc: "Record confirmed violation with signed justification. Reversible." },
 ];
 
+function fmtSize(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
 export default function DecisionTab({ inv }) {
-  const student = getStudent(inv.studentId);
+  const ref = useReferenceData();
+  const student = ref.studentsById[inv.studentId];
   const [verdict, setVerdict] = useState(inv.decision?.verdict || "");
   const [reason, setReason] = useState(inv.decision?.reason || "");
   const [notes, setNotes] = useState(inv.decision?.notes || "");
-  const [attach, setAttach] = useState([]);
+  const [dragOver, setDragOver] = useState(false);
+  const fileInput = useRef();
+
+  const record = useRecordDecision(inv.id);
+  const attachmentsQ = useAttachments(inv.id);
+  const upload = useUploadAttachment(inv.id);
+  const del = useDeleteAttachment(inv.id);
+
   const decided = !!inv.decision;
+  const attachments = attachmentsQ.data || [];
 
-  const active = VERDICTS.find((x) => x.v === verdict);
-
-  const submit = () => {
+  const submit = async () => {
     if (!verdict) { toast.error("Choose a verdict first."); return; }
     if (reason.trim().length < 10) { toast.error("Reason must be at least 10 characters."); return; }
-    toast.success(`Decision recorded · ${verdict}`, {
-      description: `Case ${inv.id} signed and locked to audit trail.`,
-    });
+    try {
+      await record.mutateAsync({ verdict, reason, notes, teacherId: "t_1" });
+      toast.success(`Decision recorded · ${verdict}`, {
+        description: `Case ${inv.id} signed and locked to audit trail.`,
+      });
+    } catch (e) {
+      toast.error("Failed to record decision. Try again.");
+    }
+  };
+
+  const handleFiles = async (files) => {
+    for (const file of files) {
+      try {
+        await upload.mutateAsync(file);
+      } catch {
+        toast.error(`Failed to attach ${file.name}`);
+        return;
+      }
+    }
+    toast.success(`Attached ${files.length} file${files.length === 1 ? "" : "s"}`);
+  };
+
+  const onDrop = (e) => {
+    e.preventDefault();
+    setDragOver(false);
+    const files = Array.from(e.dataTransfer.files || []);
+    if (files.length) handleFiles(files);
   };
 
   return (
@@ -44,7 +83,7 @@ export default function DecisionTab({ inv }) {
       </div>
 
       <div className="grid grid-cols-12 gap-6">
-        {/* Left — verdict selection + form */}
+        {/* Left */}
         <div className="col-span-8 space-y-6">
           <div>
             <div className="text-[10.5px] uppercase tracking-[0.16em] text-muted-foreground mb-2">Verdict</div>
@@ -108,22 +147,66 @@ export default function DecisionTab({ inv }) {
             />
           </div>
 
+          {/* Attachments */}
           <div>
-            <div className="text-[10.5px] uppercase tracking-[0.16em] text-muted-foreground mb-2">Attachments</div>
-            <div className="border border-dashed border-border p-6 text-center text-[12px] text-muted-foreground">
-              <Paperclip className="w-4 h-4 mx-auto mb-2" />
-              Drag files, screenshots, or email transcripts here — or click to attach.
-              <div className="text-[10.5px] mt-1 font-mono">(prototype · no upload)</div>
+            <div className="text-[10.5px] uppercase tracking-[0.16em] text-muted-foreground mb-2 flex items-center justify-between">
+              <span>Attachments</span>
+              <span className="font-mono text-muted-foreground">{attachments.length} file{attachments.length === 1 ? "" : "s"}</span>
             </div>
+            <input
+              ref={fileInput}
+              type="file"
+              className="hidden"
+              multiple
+              onChange={(e) => { const files = Array.from(e.target.files || []); if (files.length) handleFiles(files); e.target.value = ""; }}
+              data-testid="decision-file-input"
+            />
+            <div
+              onClick={() => fileInput.current?.click()}
+              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={onDrop}
+              className={cn(
+                "border border-dashed p-6 text-center text-[12px] cursor-pointer transition-colors",
+                dragOver ? "border-blue-500 bg-blue-500/[0.05] text-foreground" : "border-border text-muted-foreground hover:bg-secondary/40",
+              )}
+              data-testid="decision-dropzone"
+            >
+              <Paperclip className="w-4 h-4 mx-auto mb-2" />
+              {dragOver ? "Drop to attach" : "Drag files, screenshots, or email transcripts here — or click to attach."}
+              <div className="text-[10.5px] mt-1 font-mono">Metadata is recorded (prototype: content not stored)</div>
+            </div>
+            {attachments.length > 0 && (
+              <ul className="mt-3 space-y-1.5" data-testid="attachment-list">
+                {attachments.map((a) => (
+                  <li key={a.id} className="border border-border bg-card px-3 py-2 flex items-center gap-3 text-[12px]" data-testid={`attachment-${a.id}`}>
+                    <FileText className="w-3.5 h-3.5 text-muted-foreground flex-none" />
+                    <div className="flex-1 min-w-0">
+                      <div className="truncate">{a.name}</div>
+                      <div className="text-[10.5px] font-mono text-muted-foreground">{fmtSize(a.size)} · {fmtDateTime(a.uploadedAt)}</div>
+                    </div>
+                    <button
+                      onClick={() => del.mutate(a.id)}
+                      className="w-6 h-6 hover:bg-secondary flex items-center justify-center text-muted-foreground hover:text-red-500"
+                      title="Remove"
+                      data-testid={`attachment-delete-${a.id}`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div className="flex items-center gap-3 pt-2">
             <button
               onClick={submit}
+              disabled={record.isPending}
               data-testid="decision-submit"
-              className="bg-foreground text-background px-6 py-2.5 text-[13px] font-medium hover:opacity-90 flex items-center gap-2"
+              className="bg-foreground text-background px-6 py-2.5 text-[13px] font-medium hover:opacity-90 flex items-center gap-2 disabled:opacity-60"
             >
-              <Save className="w-3.5 h-3.5" />
+              {record.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
               Record decision (⌘⏎)
             </button>
             <button className="border border-border px-4 py-2.5 text-[13px] hover:bg-secondary flex items-center gap-2">
@@ -136,7 +219,7 @@ export default function DecisionTab({ inv }) {
           </div>
         </div>
 
-        {/* Right — case digest + audit trail */}
+        {/* Right */}
         <div className="col-span-4 space-y-4">
           <div className="border border-border p-4">
             <div className="text-[10.5px] uppercase tracking-[0.16em] text-muted-foreground mb-2">Case digest</div>
@@ -177,12 +260,14 @@ export default function DecisionTab({ inv }) {
                   </div>
                 </li>
               )}
-              <li className="flex items-start gap-2 opacity-60">
-                <span className="w-1.5 h-1.5 mt-1.5 bg-muted-foreground flex-none" />
-                <div>
-                  <div>Preview · your decision will appear here</div>
-                </div>
-              </li>
+              {!inv.decision && (
+                <li className="flex items-start gap-2 opacity-60">
+                  <span className="w-1.5 h-1.5 mt-1.5 bg-muted-foreground flex-none" />
+                  <div>
+                    <div>Preview · your decision will appear here</div>
+                  </div>
+                </li>
+              )}
             </ul>
           </div>
 

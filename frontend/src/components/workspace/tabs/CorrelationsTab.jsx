@@ -1,16 +1,22 @@
 import { useState } from "react";
-import { getCorrelations, getConflicts } from "@/data/mockCorrelations";
-import { getEvidence } from "@/data/mockEvidence";
+import { useCorrelations, useConflicts, useEvidence } from "@/api/hooks";
 import { PolarityChip, ConfidenceBar, DetectorTag, SeverityBadge } from "../primitives";
-import { ArrowLeftRight, Sparkle, Sparkles, ShieldQuestion, ChevronRight } from "lucide-react";
+import { ArrowLeftRight, Sparkle, Sparkles, ShieldQuestion, ChevronRight, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export default function CorrelationsTab({ inv }) {
-  const groups = getCorrelations(inv.id);
-  const conflicts = getConflicts(inv.id);
-  const evidence = getEvidence(inv.id);
+  const cq = useCorrelations(inv.id);
+  const conflictQ = useConflicts(inv.id);
+  const evQ = useEvidence(inv.id);
+  const groups = cq.data || [];
+  const conflicts = conflictQ.data || [];
+  const evidence = evQ.data || [];
   const evById = Object.fromEntries(evidence.map((e) => [e.id, e]));
-  const [expanded, setExpanded] = useState(groups[0]?.id);
+  const [expanded, setExpanded] = useState(null);
+
+  if (cq.isLoading || conflictQ.isLoading || evQ.isLoading) {
+    return <div className="p-10 text-muted-foreground text-[12px] flex items-center gap-2" data-testid="tab-correlations"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading correlations…</div>;
+  }
 
   const incriminating = groups.filter((g) => g.polarity === "incriminating");
   const exonerating = groups.filter((g) => g.polarity === "exonerating");

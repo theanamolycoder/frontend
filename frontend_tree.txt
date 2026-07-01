@@ -1,0 +1,114 @@
+frontend
+├── .env
+├── .gitignore
+├── README.md
+├── components.json
+├── craco.config.js
+├── jsconfig.json
+├── package.json
+├── plugins
+│   └── health-check
+│       ├── health-endpoints.js
+│       └── webpack-health-plugin.js
+├── postcss.config.js
+├── public
+│   └── index.html
+├── src
+│   ├── App.css
+│   ├── App.js
+│   ├── api
+│   │   ├── client.js
+│   │   ├── hooks.js
+│   │   └── reference.js
+│   ├── components
+│   │   ├── ui
+│   │   │   ├── accordion.jsx
+│   │   │   ├── alert-dialog.jsx
+│   │   │   ├── alert.jsx
+│   │   │   ├── aspect-ratio.jsx
+│   │   │   ├── avatar.jsx
+│   │   │   ├── badge.jsx
+│   │   │   ├── breadcrumb.jsx
+│   │   │   ├── button.jsx
+│   │   │   ├── calendar.jsx
+│   │   │   ├── card.jsx
+│   │   │   ├── carousel.jsx
+│   │   │   ├── checkbox.jsx
+│   │   │   ├── collapsible.jsx
+│   │   │   ├── command.jsx
+│   │   │   ├── context-menu.jsx
+│   │   │   ├── dialog.jsx
+│   │   │   ├── drawer.jsx
+│   │   │   ├── dropdown-menu.jsx
+│   │   │   ├── form.jsx
+│   │   │   ├── hover-card.jsx
+│   │   │   ├── input-otp.jsx
+│   │   │   ├── input.jsx
+│   │   │   ├── label.jsx
+│   │   │   ├── menubar.jsx
+│   │   │   ├── navigation-menu.jsx
+│   │   │   ├── pagination.jsx
+│   │   │   ├── popover.jsx
+│   │   │   ├── progress.jsx
+│   │   │   ├── radio-group.jsx
+│   │   │   ├── resizable.jsx
+│   │   │   ├── scroll-area.jsx
+│   │   │   ├── select.jsx
+│   │   │   ├── separator.jsx
+│   │   │   ├── sheet.jsx
+│   │   │   ├── skeleton.jsx
+│   │   │   ├── slider.jsx
+│   │   │   ├── sonner.jsx
+│   │   │   ├── switch.jsx
+│   │   │   ├── table.jsx
+│   │   │   ├── tabs.jsx
+│   │   │   ├── textarea.jsx
+│   │   │   ├── toast.jsx
+│   │   │   ├── toaster.jsx
+│   │   │   ├── toggle-group.jsx
+│   │   │   ├── toggle.jsx
+│   │   │   └── tooltip.jsx
+│   │   └── workspace
+│   │       ├── CaseHeader.jsx
+│   │       ├── CommandPalette.jsx
+│   │       ├── ErrorBoundary.jsx
+│   │       ├── LeftSidebar.jsx
+│   │       ├── RightInspector.jsx
+│   │       ├── TopBar.jsx
+│   │       ├── primitives.jsx
+│   │       └── tabs
+│   │           ├── CorrelationsTab.jsx
+│   │           ├── DecisionTab.jsx
+│   │           ├── EvidenceTab.jsx
+│   │           ├── GraphTab.jsx
+│   │           ├── ReplayTab.jsx
+│   │           ├── SourceCodeTab.jsx
+│   │           └── TimelineTab.jsx
+│   ├── constants
+│   │   └── testIds
+│   │       ├── auth.js
+│   │       ├── home.js
+│   │       └── index.js
+│   ├── contexts
+│   │   └── ThemeContext.jsx
+│   ├── data
+│   │   ├── mockCode.js
+│   │   ├── mockCore.js
+│   │   ├── mockCorrelations.js
+│   │   ├── mockEvidence.js
+│   │   └── mockInvestigations.js
+│   ├── hooks
+│   │   └── use-toast.js
+│   ├── index.css
+│   ├── index.js
+│   ├── lib
+│   │   ├── format.js
+│   │   ├── shortcuts.js
+│   │   └── utils.js
+│   └── pages
+│       ├── Landing.jsx
+│       └── Workspace.jsx
+├── tailwind.config.js
+└── yarn.lock
+
+17 directories, 95 files

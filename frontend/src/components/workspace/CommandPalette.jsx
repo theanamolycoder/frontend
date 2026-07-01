@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Command, CornerDownLeft, Search } from "lucide-react";
-import { INVESTIGATIONS, getStudent } from "@/data/mockInvestigations";
-import { STUDENTS, ASSIGNMENTS, SAVED_VIEWS } from "@/data/mockCore";
+import { useInvestigations } from "@/api/hooks";
+import { useReferenceData } from "@/api/reference";
 import { SHORTCUTS } from "@/lib/shortcuts";
 import { useTheme } from "@/contexts/ThemeContext";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,8 @@ export default function CommandPalette({ open, onClose, onSelectCase }) {
   const [idx, setIdx] = useState(0);
   const navigate = useNavigate();
   const { toggle: toggleTheme } = useTheme();
+  const invsQ = useInvestigations({});
+  const ref = useReferenceData();
 
   useEffect(() => {
     if (open) {
@@ -24,64 +26,41 @@ export default function CommandPalette({ open, onClose, onSelectCase }) {
     const query = q.toLowerCase().trim();
     const results = [];
 
-    INVESTIGATIONS.forEach((i) => {
-      const student = getStudent(i.studentId);
-      const hay = `${i.id} ${student?.name} ${i.submissionId} ${i.tags.join(" ")}`.toLowerCase();
+    (invsQ.data || []).forEach((i) => {
+      const student = ref.studentsById[i.studentId];
+      const hay = `${i.id} ${student?.name || ""} ${i.submissionId} ${i.tags.join(" ")}`.toLowerCase();
       if (!query || hay.includes(query)) {
         results.push({
           kind: "Case",
           id: i.id,
           label: i.id,
-          detail: `${student?.name} · ${i.submissionId} · ${i.risk}`,
-          action: () => {
-            onSelectCase?.(i.id);
-            navigate(`/workspace/${i.id}`);
-            onClose();
-          },
+          detail: `${student?.name || "?"} · ${i.submissionId} · ${i.risk}`,
+          action: () => { onSelectCase?.(i.id); navigate(`/workspace/${i.id}`); onClose(); },
         });
       }
     });
 
-    STUDENTS.forEach((s) => {
+    ref.students.forEach((s) => {
       const hay = `${s.name} ${s.number} ${s.email}`.toLowerCase();
       if (!query || hay.includes(query)) {
-        results.push({
-          kind: "Student",
-          id: s.id,
-          label: s.name,
-          detail: `${s.number} · ${s.cohort} · ${s.year}`,
-          action: () => onClose(),
-        });
+        results.push({ kind: "Student", id: s.id, label: s.name, detail: `${s.number} · ${s.cohort} · ${s.year}`, action: () => onClose() });
       }
     });
 
-    ASSIGNMENTS.forEach((a) => {
+    ref.assignments.forEach((a) => {
       const hay = `${a.code} ${a.name}`.toLowerCase();
       if (!query || hay.includes(query)) {
-        results.push({
-          kind: "Assignment",
-          id: a.id,
-          label: `${a.code} · ${a.name}`,
-          detail: `${a.course} · ${a.submissionsCount} submissions`,
-          action: () => onClose(),
-        });
+        results.push({ kind: "Assignment", id: a.id, label: `${a.code} · ${a.name}`, detail: `${a.course} · ${a.submissionsCount} submissions`, action: () => onClose() });
       }
     });
 
-    SAVED_VIEWS.forEach((v) => {
+    ref.savedViews.forEach((v) => {
       const hay = v.name.toLowerCase();
       if (!query || hay.includes(query)) {
-        results.push({
-          kind: "View",
-          id: v.id,
-          label: v.name,
-          detail: `${v.count} cases · ${v.kind}`,
-          action: () => onClose(),
-        });
+        results.push({ kind: "View", id: v.id, label: v.name, detail: `${v.count} cases · ${v.kind}`, action: () => onClose() });
       }
     });
 
-    // Commands
     const commands = [
       { label: "Toggle dark / light theme", detail: "T", action: () => { toggleTheme(); onClose(); } },
       { label: "Escalate current case", detail: "E", action: () => onClose() },
@@ -96,19 +75,15 @@ export default function CommandPalette({ open, onClose, onSelectCase }) {
     });
 
     return results.slice(0, 40);
-  }, [q, navigate, onClose, onSelectCase]);
+  }, [q, invsQ.data, ref.students, ref.assignments, ref.savedViews, ref.studentsById, navigate, onClose, onSelectCase, toggleTheme]);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => {
       if (e.key === "ArrowDown") { e.preventDefault(); setIdx((i) => Math.min(i + 1, items.length - 1)); }
       else if (e.key === "ArrowUp") { e.preventDefault(); setIdx((i) => Math.max(0, i - 1)); }
-      else if (e.key === "Enter") {
-        e.preventDefault();
-        items[idx]?.action?.();
-      } else if (e.key === "Escape") {
-        onClose();
-      }
+      else if (e.key === "Enter") { e.preventDefault(); items[idx]?.action?.(); }
+      else if (e.key === "Escape") { onClose(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

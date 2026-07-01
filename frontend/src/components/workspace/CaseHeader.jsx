@@ -1,13 +1,14 @@
 import { Pin, Star, GitBranch, Clock, ShieldAlert, MoreHorizontal } from "lucide-react";
-import { getStudent, getAssignment, getQuestion, getTeacher } from "@/data/mockInvestigations";
+import { useReferenceData } from "@/api/reference";
 import { RiskPill, StatusDot, EvidenceHealthChip, ConfidenceBar, PolarityChip, DetectorTag } from "./primitives";
 import { relTime, fmtDateTime } from "@/lib/format";
 
 export default function CaseHeader({ inv }) {
-  const student = getStudent(inv.studentId);
-  const assignment = getAssignment(inv.assignmentId);
-  const question = getQuestion(inv.questionId);
-  const owner = getTeacher(inv.ownerId);
+  const ref = useReferenceData();
+  const student = ref.studentsById[inv.studentId];
+  const assignment = ref.assignmentsById[inv.assignmentId];
+  const question = ref.questionsById[inv.questionId];
+  const owner = ref.teachersById[inv.ownerId];
 
   return (
     <div className="border-b border-border bg-background" data-testid="case-header">

@@ -1,8 +1,8 @@
-import { getTimeline } from "@/data/mockEvidence";
+import { useTimeline } from "@/api/hooks";
 import { cn } from "@/lib/utils";
 import {
   Play, Keyboard, Clipboard, MousePointer2, Wrench, Focus,
-  FocusIcon, Zap, LogIn, LogOut, TerminalSquare, Send, Pause, AlertTriangle, CheckCircle2,
+  FocusIcon, Zap, LogIn, LogOut, TerminalSquare, Send, Pause, AlertTriangle, CheckCircle2, Loader2,
 } from "lucide-react";
 
 const TYPE_ICONS = {
@@ -25,7 +25,16 @@ const SEV_COLOR = {
 };
 
 export default function TimelineTab({ inv }) {
-  const events = getTimeline(inv.id);
+  const q = useTimeline(inv.id);
+  const events = q.data || [];
+
+  if (q.isLoading) {
+    return (
+      <div className="p-10 text-muted-foreground text-[12px] flex items-center gap-2" data-testid="tab-timeline">
+        <Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading timeline…
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 h-full overflow-y-auto thin-scroll" data-testid="tab-timeline">

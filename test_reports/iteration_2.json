@@ -1,0 +1,46 @@
+{
+  "summary": "Iteration 2 backend + frontend testing of CodeMaster Integrity Platform. Wired 26-test pytest suite against real FastAPI + MongoDB — 25/26 pass. Frontend flows verified: landing→workspace navigation, queue rendering, multi-case tab open/close (× visible on hover, works), bulk actions (pin/escalate/dismiss with success toast), decision submit (updates case status + audit trail), file attachment upload + delete, command palette (Meta+K), all 7 tab switches, theme toggle. Zero console errors across the run.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/investigations?q=Marcus", "issue": "Returns 0 results. Search only scans investigation id/submissionId/tags — does NOT search student names. The hero submissionId is 'sub_wordladder_mrowe_v7' (contains 'mrowe' not 'Marcus') so name-based search fails. Requirement says '?q=Marcus returns at least one match'. Fix: join with students collection or add student.name into the searchable fields."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ErrorBoundary", "issue": "data-testid='error-boundary' is only rendered on the fallback UI when a child throws. During normal navigation the testid is NOT present in the DOM. The review request explicitly asks: 'verify data-testid=error-boundary is present in the DOM tree structure via a smoke navigation (we don\\'t need to force a crash)'. Fix: also apply data-testid='error-boundary' (or 'error-boundary-root') to the wrapping <ErrorBoundary> component so it's always in the DOM. See /app/frontend/src/components/workspace/ErrorBoundary.jsx line 25 — the testid needs to be present on the outer wrapper regardless of error state.", "selector": "[data-testid='error-boundary']", "priority": "MEDIUM"},
+      {"component": "LeftSidebar queue", "issue": "Sidebar only renders 4 queue rows even with status=all and risk=all filters — expected 7 (all investigations). Visible rows are the recent one + 3 pinned. Missing 3 investigations from the queue. The review request says 'queue has 7 items'. Possibly the queue splits into Recent/Pinned sections and other cases are hidden.", "selector": "[data-testid^='queue-row-INV-']", "priority": "HIGH"},
+      {"component": "LeftSidebar saved-views badge counts", "issue": "Saved-view counts appear hardcoded (My open cases · 12, PSET-04 backlog · 8, Dismissed last 30 days · 47). Backend only has 7 investigations total — these counts are stale/mocked and don't reflect real DB state.", "selector": "SAVED VIEWS list", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Backend: extend /api/investigations?q= to also match against joined student names (currently only id/submissionId/tags). Required for '?q=Marcus' to return the hero case.",
+    "Frontend: add data-testid='error-boundary' to the always-rendered wrapper in ErrorBoundary.jsx (not just the fallback UI) so it can be verified without forcing a crash.",
+    "Frontend: investigate why sidebar queue shows only 4/7 investigations when filters=all. If Recent+Pinned grouping is intentional, expose the remaining cases via a scroll section or 'All open cases' list; otherwise remove the hidden filtering.",
+    "Frontend: replace hardcoded saved-view badge counts with values derived from backend data."
+  ],
+  "critical_code_review_comments": [
+    "server.py list_investigations: q-search does an in-memory filter after fetching all docs. Fine for 7 rows, but should join with students collection for name-search — currently a functional gap flagged by the failing test.",
+    "server.py seed_all runs on every startup and blindly deletes+reinserts evidence/timeline/correlations/conflicts. This wipes any state written by tests (e.g., decision, pinned, attachments could survive because they live on investigations/attachments collections, but if a bulk-dismiss changed status of an investigation, the seed will overwrite it back on restart because INVESTIGATIONS are $set-upserted). Confirmed: after backend restart, bulk-action state on investigations is reset — flagged in agent_to_agent_context_note.",
+    "server.py bulk_action: on 'dismiss' overwrites .decision with hardcoded verdict='dismiss', which could clobber a legitimate teacher decision if the same case is later included in a bulk dismiss. Consider guarding against overwriting existing decisions.",
+    "ErrorBoundary.jsx: testid only on fallback — fails the review requirement (see frontend_issues).",
+    "seed_evidence.py TIMELINE ordering — timeline endpoint returns items sorted by seq (insertion order), not by timestamp. If seed lists happen to be out of chronological order, /timeline will not be chronological. Currently passes but is fragile."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py (new)",
+    "/app/test_reports/pytest/pytest_results.xml (generated)"
+  ],
+  "success_rate": {"backend": "96% (25/26)", "frontend": "~90% (error-boundary + queue-count minor issues)"},
+  "test_credentials": "N/A — no auth in this iteration",
+  "seed_data_creation": "None. Backend seeds itself on startup from seed_core.py / seed_evidence.py / seed_code.py. Attachment test creates a TEST_panel-notes.pdf then deletes it (self-cleanup).",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend base URL from frontend/.env: https://integrity-workspace.preview.emergentagent.com. All 26 pytest tests in /app/backend/tests/backend_test.py — run with `pytest /app/backend/tests/backend_test.py -v`. Hero case is INV-2411-0142 (Marcus Rowe, wordladder). Bulk-action and decision tests mutate DB but on backend restart the seed resets investigation status/pinned back (attachments and decisions may persist depending on collection). Frontend selectors verified working: queue-row-INV-*, case-tab-*, case-tab-close-*, sidebar-toggle-select, bulk-bar, bulk-pin/escalate/dismiss, queue-select-INV-*, decision-verdict-{approve|dismiss|escalate|override}, decision-reason, decision-submit, decision-dropzone, decision-file-input, attachment-list, attachment-delete-*, tab-{timeline|evidence|source|replay|graph|correlations|decision}, topbar-theme, command-palette-root (Meta+K works). Known gap: [data-testid='error-boundary'] is NOT in the DOM under normal navigation — only rendered on crash. Queue shows 4/7 rows even with filters=all.",
+  "rca_of_the_issue": "1) q=Marcus returns 0: backend search scans only investigation.id, submissionId, tags — no join to students.name. Hero submissionId is 'sub_wordladder_mrowe_v7' (no 'marcus'). Fix: add pipeline to look up student by studentId and include name in match. 2) error-boundary not in DOM: /app/frontend/src/components/workspace/ErrorBoundary.jsx puts the testid on line 25 inside the fallback JSX branch — the wrapper's non-error path renders children only, no testid. Fix: also set data-testid on the outer wrapper element that always renders. 3) Queue 4/7: LeftSidebar likely renders Recent + Pinned sections and other cases outside those sections don't appear. Check /app/frontend/src/components/workspace/LeftSidebar.jsx for the queue mapping — verify it iterates over full investigations list."
+}

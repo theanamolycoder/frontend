@@ -1,13 +1,12 @@
 import { useMemo, useState } from "react";
-import { getEvidence } from "@/data/mockEvidence";
-import { DETECTORS } from "@/data/mockCore";
+import { useEvidence } from "@/api/hooks";
+import { useReferenceData } from "@/api/reference";
 import { PolarityChip, SeverityBadge, ConfidenceBar, DetectorTag } from "../primitives";
 import { relTime, fmtTime } from "@/lib/format";
-import { ChevronRight, Filter, Search, Pin, Link2 } from "lucide-react";
+import { ChevronRight, Filter, Search, Pin, Link2, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 function EvidenceCard({ ev, expanded, onToggle }) {
-  const det = DETECTORS[ev.subsystem];
   return (
     <div
       className={cn(
@@ -71,8 +70,11 @@ function EvidenceCard({ ev, expanded, onToggle }) {
 }
 
 export default function EvidenceTab({ inv }) {
-  const evidence = getEvidence(inv.id);
-  const [expandedId, setExpandedId] = useState(evidence[0]?.id);
+  const q = useEvidence(inv.id);
+  const evidence = q.data || [];
+  const ref = useReferenceData();
+  const DETECTORS = ref.detectorsById;
+  const [expandedId, setExpandedId] = useState(null);
   const [filter, setFilter] = useState("all");
   const [subsystem, setSubsystem] = useState("all");
   const [query, setQuery] = useState("");
@@ -143,6 +145,9 @@ export default function EvidenceTab({ inv }) {
 
       {/* Body */}
       <div className="flex-1 overflow-y-auto thin-scroll p-6">
+        {q.isLoading && (
+          <div className="text-muted-foreground text-[12px] flex items-center gap-2 mb-4"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading evidence…</div>
+        )}
         {Object.entries(groups).map(([code, list]) => {
           if (list.length === 0) return null;
           const det = DETECTORS[code];
@@ -150,8 +155,8 @@ export default function EvidenceTab({ inv }) {
             <section key={code} className="mb-6">
               <div className="flex items-center gap-3 mb-2">
                 <DetectorTag code={code} />
-                <div className="text-[13px] font-medium">{det.name}</div>
-                <div className="text-[11px] text-muted-foreground">{det.tagline}</div>
+                <div className="text-[13px] font-medium">{det?.name || code}</div>
+                <div className="text-[11px] text-muted-foreground">{det?.tagline || ""}</div>
                 <div className="ml-auto text-[10.5px] font-mono text-muted-foreground">{list.length} evidence</div>
               </div>
               <div className="space-y-2">
