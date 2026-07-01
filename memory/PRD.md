@@ -10,57 +10,77 @@ Build a premium React prototype of the CodeMaster Teacher Investigation Workspac
 - Minimum 1920px desktop layout
 - Every screen designed so live-backend swap requires minimal UI changes
 
-## Architecture (Prototype — no backend calls)
-- **Frontend**: React 19 (CRA + craco), react-router 7, TailwindCSS, shadcn/radix primitives, lucide-react, sonner toasts.
-- **Backend**: Untouched (default `/api/status` scaffolding retained). All workspace data comes from mock modules in `/app/frontend/src/data/`.
-- **Theming**: `ThemeContext` (`localStorage` persisted, `dark` class on `<html>`), CSS tokens in `index.css` for dark + light palettes using slate/gray/blue/emerald/amber/red (no purple, no gradients).
-- **Typography**: IBM Plex Sans (UI) + JetBrains Mono (code / IDs / kbd hints).
+## Architecture
 
-## Mock Data Schema (mirrors CIP contracts)
-- `mockCore.js` — `STUDENTS`, `ASSIGNMENTS`, `QUESTIONS`, `DETECTORS` (USI/PCRE/SCE/BIE/IFI health), `SAVED_VIEWS`, `TEACHERS`.
-- `mockInvestigations.js` — 7 investigations across all statuses (open, in_review, decided, dismissed, escalated) and risk levels, with `caseConfidence`, `evidenceHealth`, `evidenceCount`, `incriminatingCount`, `exoneratingCount`, `behaviorScore`, `similarityScore`, contributing detectors, correlation counts, prior history, submission metadata.
-- `mockEvidence.js` — 14 evidence records for hero case, each with subsystem, severity, confidence, polarity (`incriminating|exonerating|neutral`), timestamp, correlation group, metadata, and human-readable explanation. Full session timeline events.
-- `mockCorrelations.js` — 3 correlation groups (incriminating + counter-evidence), 1 named conflict, Palantir-style graph (nodes/edges normalized 0–1), per-case detector runtime (latency, evidence produced, confidence, warnings).
-- `mockCode.js` — full C++ source (wordladder.cpp), reference cluster-B archive for diff, boilerplate line map, paste + similarity regions, and 24-event behavioral replay track (37m 12s).
+### Backend (`/app/backend`)
+FastAPI + Motor (async MongoDB). All routes under `/api`. Idempotent seed on startup from `seed_core.py`, `seed_evidence.py`, `seed_code.py`.
 
-## Screens & Components Implemented
+Collections: `students`, `assignments`, `questions`, `teachers`, `detectors`, `saved_views`, `investigations`, `evidence`, `timeline`, `correlations`, `conflicts`, `graphs`, `code`, `replay`, `detector_runtime`, `attachments`, `audit`.
+
+Endpoints:
+- Reference: `GET /api/{detectors,students,students/{id},assignments,questions,saved-views,teachers,health}`
+- Investigations: `GET /api/investigations?status=&risk=&q=` (searches id, submissionId, tags, and joined student name/number), `GET /api/investigations/{id}`, plus per-case `.../evidence`, `.../timeline`, `.../correlations`, `.../conflicts`, `.../graph`, `.../code`, `.../replay`, `.../detector-runtime`, `.../attachments`
+- Mutations: `POST /api/investigations/{id}/decision`, `POST /api/investigations/bulk` (actions: pin/unpin/escalate/dismiss), `POST /api/investigations/{id}/attachments`, `DELETE /api/investigations/{id}/attachments/{att_id}`
+- Legacy `/api/status` retained for template compat
+
+### Frontend (`/app/frontend`)
+React 19, React Query (TanStack) for all data, react-router 7, Tailwind, shadcn primitives, lucide-react, sonner.
+
+- `/src/api/client.js` — axios instance bound to `REACT_APP_BACKEND_URL`
+- `/src/api/hooks.js` — React Query hooks for every route (`useInvestigations`, `useInvestigation`, `useEvidence`, `useTimeline`, `useCorrelations`, `useConflicts`, `useGraph`, `useCode`, `useReplay`, `useDetectorRuntime`, `useAttachments`, `useRecordDecision`, `useBulkAction`, `useUploadAttachment`, `useDeleteAttachment`)
+- `/src/api/reference.js` — `useReferenceData()` gives `studentsById / assignmentsById / questionsById / teachersById / detectorsById` synchronous lookups
+- Loading skeletons per tab + top-level workspace loader + backend-unreachable fallback
+- Route-level `ErrorBoundary` wrapping tab content — `data-testid="error-boundary"` always in DOM
+
+Themes: `ThemeContext` (localStorage-persisted, `dark` class on `<html>`), CSS tokens in `index.css` for dark + light using slate/gray/blue/emerald/amber/red. Typography IBM Plex Sans + JetBrains Mono.
+
+## Iterations
+1. **Iteration 1**: Full prototype with mock data. 100% frontend pass, 0 console errors.
+2. **Iteration 2**: Wired to real backend (FastAPI + MongoDB), added:
+   - Multi-case tab close (×) affordance (`data-testid=case-tab-close-{id}`)
+   - Route-level `ErrorBoundary`
+   - Queue bulk actions (select mode, `bulk-pin/escalate/dismiss`)
+   - Real file-attachment upload/list/delete in Decision workspace
+   - Server-side search now joins student names into investigation query
+   - Saved-view counts now derived from real backend data
+   - Backend pytest suite 25/26 → 26/26 after search fix
+3. Test reports at `/app/test_reports/iteration_{1,2}.json`.
+
+## Screens & Components
 ### Landing (`/`)
-- Hero, prop grid (6 evidence-first principles), 5-detector strip, 5-step workflow, footer status bar.
-- "Launch Teacher Workspace" CTAs (`landing-launch-cta`, `-nav`, `-footer`).
-- Theme toggle (`landing-theme-toggle`).
+Hero, philosophy, 5-detector fleet strip, workflow, three `Launch Teacher Workspace` CTAs, theme toggle.
 
 ### Workspace (`/workspace`, `/workspace/:caseId`)
-- **Top bar**: home breadcrumb, multi-case tabs, ⌘K search, shortcuts button, theme toggle, panel toggles, user chip.
-- **Left sidebar**: local search + status/risk filters, 6 saved views, queue sections (Pinned · Open · Escalated · Decided) with sparkline + detector tags + evidence counts, footer nav (Students/Assignments/Analytics/Settings).
-- **Case header**: student, submission, assignment, question, status/risk/evidence-health chips, case confidence bar, evidence split (incriminating vs counter), behavior score, similarity, detectors, owner, action buttons.
-- **Right inspector**: student profile + Signal DNA strip (30 bars), Session Health metrics + 4 bar rows (typing cadence, debug discipline, focus stability, paste frequency), detector fleet cards with version/latency/warnings, compact Decision block.
+- **Top bar**: home breadcrumb, multi-case tabs with hover-reveal close ×, ⌘K search, shortcuts (`?`), theme toggle, panel toggles, user chip.
+- **Left sidebar**: search + status/risk filters, bulk-select mode with pin/escalate/dismiss bar, 6 saved views with live counts, queue sections (Pinned · Open · Escalated · Decided — all default open, collapsible), footer nav.
+- **Case header**: student, submission, question, status/risk/evidence-health chips, case confidence bar, evidence split, behavior/similarity/detectors, owner.
+- **Right inspector**: student + Signal DNA, Session Health metrics + 4 bar rows, detector fleet cards with version/latency/warnings, compact Decision block.
 - **Tabs**:
-  1. **Timeline** — chronological session events + narrative + legend.
-  2. **Evidence** — filter (all/incriminating/counter), subsystem select, search; grouped by detector; expandable cards with metadata.
-  3. **Source Code** — line-numbered viewer with C++ syntax highlighting, paste-region + similarity highlighting, mode switcher (Similarity | Diff · cluster-B | AST overlap), boilerplate toggle.
-  4. **Replay** — 5-track timeline (keystrokes/pastes/focus/compile-run/system), playhead scrubber, play controls, speed presets, event tape with jump-to.
-  5. **Graph** — SVG Palantir-style graph (Student → Submission → Evidence → Correlation → Investigation), polarity filters, drag-to-pan, zoom, click-to-detail.
-  6. **Correlations** — incriminating vs counter-evidence groups side by side with strength bars and subsystem tags; conflicts section (never hidden); case reasoning footer.
-  7. **Decision** — 4-verdict grid (approve/dismiss/escalate/override), reason (required 10+ chars) + private notes + attachments dropzone, audit trail preview, discipline reminder.
-- **Command palette** (⌘K / Ctrl+K / topbar-search): searches cases, students, assignments, saved views, and commands; arrow keys + enter + escape.
-- **Shortcuts sheet** (`?` or topbar-shortcuts).
-- **Hotkeys**: 1–7 tab switch, [ / ] prev-next case, ⌘B left panel, ⌘I right panel, ⌘K palette, `?` shortcuts.
-
-## Testing
-- Test agent iteration 1: 100% frontend pass across 20 scenarios, zero console errors/warnings.
-- Report: `/app/test_reports/iteration_1.json`.
-- Verified selectors documented for future iterations.
+  1. Timeline — chronological events, narrative, legend.
+  2. Evidence — filter by polarity + subsystem + search; grouped cards.
+  3. Source Code — syntax-highlighted C++ viewer with paste + similarity highlighting, mode switcher (Similarity/Diff/AST), boilerplate toggle.
+  4. Replay — 5-track behavioral timeline, playhead scrubber, speed presets, event tape.
+  5. Graph — SVG Palantir-style investigation graph, polarity filters, pan/zoom, node detail panel.
+  6. Correlations — incriminating vs counter-evidence groups + conflicts section + reasoning footer.
+  7. Decision — 4 verdict cards, reason (10+ chars enforced server-side), notes, real drag-and-drop attachments (upload/delete via API), audit trail preview.
+- **Command palette** (⌘K), **Shortcuts sheet** (`?`), **Hotkeys**: 1–7 tab switch, [/] prev-next case, ⌘B left panel, ⌘I right panel.
 
 ## Deferred / Next Action Items
-- P1: Add "close" (×) affordance on multi-case tabs (currently only opens, no close).
-- P1: Add route-level error boundary (`ErrorBoundary` wrapping each tab).
-- P2: Wire mock data to the real CIP backend once available — component tree already mirrors the schema, so swap = replace data hooks.
-- P2: Add "Student" and "Assignment" pages (currently sidebar links are decorative).
-- P2: Backend endpoints for investigation/evidence/correlations (FastAPI + Mongo) — swap mocks module-by-module.
-- P3: Bulk actions on the queue (multi-select escalate/dismiss).
-- P3: Real audio/video attachment support in Decision workspace.
+- P1: When bulk-dismiss runs on a case that already has a teacher decision, do not clobber it — currently overwrites with generic "Bulk dismissal" reason.
+- P2: Real attachment content storage (S3 or GridFS) — currently metadata-only.
+- P2: Build Students/Assignments/Analytics pages (sidebar links currently decorative).
+- P2: Second-reviewer workflow (button exists but does nothing; wire to `POST /api/investigations/{id}/reviewers`).
+- P3: Real audit-trail endpoint (`GET /api/investigations/{id}/audit`) + surface all events in Decision tab.
+- P3: Multi-select on evidence for cross-referencing / pinning.
+- P3: WebSocket push for live queue updates.
+
+## Files of interest
+- Backend: `server.py`, `seed_core.py`, `seed_evidence.py`, `seed_code.py`
+- Frontend API: `src/api/{client,hooks,reference}.js`
+- Workspace: `src/pages/Workspace.jsx`, `src/components/workspace/*`
+- Tests: `/app/backend/tests/backend_test.py` (26 cases), `/app/test_reports/iteration_{1,2}.json`
 
 ## Known non-blockers
-- Backend serves only the default status route; not touched in this scope.
-- Case tab list grows without close button.
-- Some sidebar nav (Students/Assignments/Analytics/Settings) are decorative.
+- Sidebar nav: Students/Assignments/Analytics/Settings are decorative.
+- Backend seed re-runs on startup — bulk-action state on `investigations` is reset (attachments and decisions persist because they live on their own collections).
+- Saved-view counts approximate the semantics of each view heuristically; exact user-defined-view filters would live in a future `saved_view.filter` schema.

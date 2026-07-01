@@ -255,6 +255,16 @@ export default function LeftSidebar({ activeCaseId, onOpenCommandPalette, filter
         <ul className="pb-2">
           {ref.savedViews.map((v) => {
             const Icon = ICON_MAP[v.icon] || Inbox;
+            // Derive live counts from the actual investigation set
+            const live = (() => {
+              if (v.icon === "inbox") return investigations.filter((i) => i.status === "open" || i.status === "in_review").length;
+              if (v.icon === "flame") return investigations.filter((i) => (i.risk === "critical" || i.risk === "high") && i.status !== "decided").length;
+              if (v.icon === "scale") return investigations.filter((i) => (i.exoneratingCount || 0) >= 3 && i.status !== "decided").length;
+              if (v.icon === "clipboard") return investigations.filter((i) => i.assignmentId === "asn_pset04" && i.status !== "decided").length;
+              if (v.icon === "archive") return investigations.filter((i) => i.status === "decided").length;
+              if (v.icon === "triangle-alert") return investigations.filter((i) => (i.conflictsCount || 0) > 0).length;
+              return v.count;
+            })();
             return (
               <li key={v.id}>
                 <button className="w-full flex items-center justify-between px-3 py-1.5 hover:bg-secondary/60 text-[12.5px]">
@@ -262,7 +272,7 @@ export default function LeftSidebar({ activeCaseId, onOpenCommandPalette, filter
                     <Icon className="w-3.5 h-3.5 text-muted-foreground" />
                     {v.name}
                   </span>
-                  <span className="font-mono text-[10.5px] text-muted-foreground tabular">{v.count}</span>
+                  <span className="font-mono text-[10.5px] text-muted-foreground tabular">{live}</span>
                 </button>
               </li>
             );
@@ -283,12 +293,12 @@ export default function LeftSidebar({ activeCaseId, onOpenCommandPalette, filter
           {open.map(renderRow)}
         </Section>
         {escalated.length > 0 && (
-          <Section title={`Escalated · ${escalated.length}`} icon={TriangleAlert} defaultOpen={false} testId="section-escalated">
+          <Section title={`Escalated · ${escalated.length}`} icon={TriangleAlert} defaultOpen testId="section-escalated">
             {escalated.map(renderRow)}
           </Section>
         )}
         {decided.length > 0 && (
-          <Section title={`Decided · ${decided.length}`} icon={Archive} defaultOpen={false} testId="section-decided">
+          <Section title={`Decided · ${decided.length}`} icon={Archive} defaultOpen testId="section-decided">
             {decided.map(renderRow)}
           </Section>
         )}

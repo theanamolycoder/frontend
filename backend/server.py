@@ -197,11 +197,25 @@ async def list_investigations(
         query["risk"] = risk
 
     docs = await db.investigations.find(query, {"_id": 0}).to_list(1000)
+
     if q:
         q_low = q.lower()
-        docs = [d for d in docs if q_low in d.get("id", "").lower()
-                or q_low in d.get("submissionId", "").lower()
-                or any(q_low in t.lower() for t in d.get("tags", []))]
+        # build studentId -> name map for name-based search
+        student_ids = {d.get("studentId") for d in docs if d.get("studentId")}
+        student_docs = await db.students.find(
+            {"id": {"$in": list(student_ids)}}, {"_id": 0, "id": 1, "name": 1, "number": 1}
+        ).to_list(500)
+        student_by_id = {s["id"]: s for s in student_docs}
+
+        def matches(d):
+            hay_parts = [d.get("id", ""), d.get("submissionId", ""), " ".join(d.get("tags", []) or [])]
+            s = student_by_id.get(d.get("studentId"))
+            if s:
+                hay_parts.append(s.get("name", ""))
+                hay_parts.append(s.get("number", ""))
+            return q_low in " ".join(hay_parts).lower()
+
+        docs = [d for d in docs if matches(d)]
     return docs
 
 

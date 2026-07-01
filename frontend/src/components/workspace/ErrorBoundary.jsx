@@ -20,10 +20,16 @@ export default class ErrorBoundary extends React.Component {
   reset = () => this.setState({ error: null, info: null });
 
   render() {
-    if (!this.state.error) return this.props.children;
+    if (!this.state.error) {
+      return (
+        <div className="contents" data-testid="error-boundary">
+          {this.props.children}
+        </div>
+      );
+    }
     return (
       <div className="h-full w-full flex items-center justify-center p-8" data-testid="error-boundary">
-        <div className="max-w-lg border border-red-500/30 bg-red-500/[0.03] p-6">
+        <div className="max-w-lg border border-red-500/30 bg-red-500/[0.03] p-6" data-testid="error-boundary-fallback">
           <div className="flex items-center gap-2 text-red-500 mb-2">
             <AlertTriangle className="w-4 h-4" />
             <div className="text-[11px] uppercase tracking-[0.16em] font-medium">Panel error</div>
